@@ -1,6 +1,7 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { INNER_MOMENTS, MOMENTS } from '../song/analysis';
 import { angleToTime, composeInk, composePaper, THEMES, timeToAngle, type ThemeId } from '../song/glyph';
+import { drawReveal } from '../song/recorder';
 import { RING_GRID } from '../song/ring';
 import type { RingMode, SongResult } from '../song/types';
 import type { SongStatus } from '../song/useSong';
@@ -32,12 +33,8 @@ function toCanvas(data: Uint8ClampedArray, size: number): HTMLCanvasElement {
  * Simbolul pe hârtie. Cât timp cântă melodia, cerneala apare ca acele unui ceas,
  * figura curentă e încercuită, iar un punct arată unde suntem.
  */
-export const GlyphView = forwardRef<HTMLCanvasElement | null, GlyphViewProps>(function GlyphView(
-  { result, ringMode, theme, reveal, status, getTime, onSeek },
-  ref,
-) {
+export function GlyphView({ result, ringMode, theme, reveal, status, getTime, onSeek }: GlyphViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  useImperativeHandle<HTMLCanvasElement | null, HTMLCanvasElement | null>(ref, () => canvasRef.current, [result]);
   const th = THEMES[theme];
 
   const layers = useMemo(() => {
@@ -76,16 +73,7 @@ export const GlyphView = forwardRef<HTMLCanvasElement | null, GlyphViewProps>(fu
         ctx.globalAlpha = GHOST;
         ctx.drawImage(ink, 0, 0);
         ctx.globalAlpha = 1;
-        if (a > 0) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.moveTo(mid, mid);
-          ctx.arc(mid, mid, size, -Math.PI / 2, -Math.PI / 2 + a * 2 * Math.PI);
-          ctx.closePath();
-          ctx.clip();
-          ctx.drawImage(ink, 0, 0);
-          ctx.restore();
-        }
+        drawReveal(ctx, ink, size, a, 0.01);
       } else {
         ctx.drawImage(ink, 0, 0);
       }
@@ -154,18 +142,16 @@ export const GlyphView = forwardRef<HTMLCanvasElement | null, GlyphViewProps>(fu
           ref={canvasRef}
           className={result.shared ? '' : 'clickable'}
           onClick={onClick}
-          title={result.shared ? undefined : 'Click pe o figură ca să sari acolo'}
+          title={result.shared ? undefined : 'Click a figure to jump there'}
         />
       ) : (
         <div className="glyph-empty" style={{ color: `rgb(${th.ink.join(',')})` }}>
           <div className="glyph-ring" />
           <p>
-            {status.kind === 'working'
-              ? status.label
-              : 'Alege o melodie din panoul din dreapta. Simbolul ei va apărea aici.'}
+            {status.kind === 'working' ? status.label : 'Your symbol will appear here'}
           </p>
         </div>
       )}
     </div>
   );
-});
+}

@@ -3,14 +3,11 @@ import { THEMES } from './song/glyph';
 import { useSong } from './song/useSong';
 import { DEFAULT_PARAMS, Engine } from './sim/engine';
 import { GlyphView } from './ui/GlyphView';
+import { LogoMark } from './ui/icons';
 import { SongPanel } from './ui/SongPanel';
-
-/** diametrul plăcii live din mijloc, ca fracție din lățimea simbolului */
-const PLATE_FRACTION = 0.38;
 
 export default function App() {
   const plateRef = useRef<HTMLCanvasElement>(null);
-  const glyphRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<Engine | null>(null);
   const song = useSong();
   const { liveMapper, playing, toggle, theme } = song;
@@ -72,19 +69,15 @@ export default function App() {
   }, [toggle]);
 
   const showLive = song.result !== null && !song.result.shared && (song.playing || song.second > 0);
-  const record = () => {
-    if (glyphRef.current && plateRef.current) song.startVideo(glyphRef.current, plateRef.current, PLATE_FRACTION);
-  };
 
   return (
     <div className="app">
       <main className="stage">
         <GlyphView
-          ref={glyphRef}
           result={song.result}
           ringMode={song.ringMode}
           theme={song.theme}
-          reveal={song.reveal || song.recording}
+          reveal={song.reveal}
           status={song.status}
           getTime={song.getTime}
           onSeek={song.seek}
@@ -95,12 +88,14 @@ export default function App() {
       </main>
 
       <aside className="panel">
-        <header className="panel-header">
-          <h1>Chladni</h1>
-          <p>Transformă o melodie într-un simbol circular, desenat de nisipul de pe o placă care vibrează.</p>
+        <header className="brand">
+          <LogoMark />
+          <div>
+            <h1>Chladni</h1>
+            <p>Songs as sand symbols</p>
+          </div>
         </header>
-        <SongPanel song={song} onRecord={record} />
-        <footer className="panel-footer">Tastatură: Spațiu play / pauză</footer>
+        <SongPanel song={song} />
       </aside>
     </div>
   );

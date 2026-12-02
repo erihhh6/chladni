@@ -13,8 +13,6 @@ If you sprinkle sand on a metal plate and make it vibrate (with a speaker, or a 
 
 Everything runs in the browser. The audio file never leaves your computer.
 
-> The interface is in Romanian.
-
 ## What it does
 
 - **Finds 16 important moments.** These are the places where the music actually changes (harmony, loudness, timbre), each snapped to the nearest attack.
@@ -34,7 +32,7 @@ While the song plays, the symbol draws itself like the hand of a clock. A live r
 - three color themes: paper & ink, gold on black, blueprint
 - symbol that draws itself while the song plays
 - HD image export (2400 × 2400 px)
-- video export (1080 × 1080, with the song's audio), ready to post
+- animation export: an ~8-second 1080 × 1080 clip of the symbol drawing itself over the loudest part of the song, ready to post
 - share link: the symbol is fully determined by ~50 numbers, so it fits in a ~110-character link, and whoever opens it sees exactly the same symbol, without needing the song
 
 ## The math, briefly
@@ -66,7 +64,7 @@ Then open http://localhost:5173.
 
 - `package.json` replaces Rollup's native binary with its WebAssembly build (`@rollup/wasm-node`), because some Windows security policies (Smart App Control) block native `.node` files. It works the same everywhere.
 - The sand simulation runs in parallel Web Workers (one per CPU core, up to 8). A 4-minute song takes a few seconds.
-- Video export uses `MediaRecorder` and records in real time. Keep the tab visible while it records.
+- Animation export uses `MediaRecorder`, so the ~8-second clip renders in real time. Keep the tab visible while it renders.
 
 ## Deploying to GitHub Pages
 
@@ -86,6 +84,6 @@ src/
   song/glyph.ts         ring layout, themes, image composition
   song/live.ts          live plate in the middle, driven by the current sound
   song/share.ts         share-link encoding
-  song/recorder.ts      video export
+  song/recorder.ts      animation export
   ui/                   React components
 ```

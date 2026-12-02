@@ -26,9 +26,9 @@ export interface Theme {
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
-  paper: { id: 'paper', label: 'Hârtie', paper: PAPER, ink: INK },
-  gold: { id: 'gold', label: 'Auriu', paper: [16, 15, 18], ink: [214, 178, 104] },
-  blueprint: { id: 'blueprint', label: 'Albastru', paper: [24, 54, 98], ink: [233, 240, 250] },
+  paper: { id: 'paper', label: 'Paper', paper: PAPER, ink: INK },
+  gold: { id: 'gold', label: 'Gold', paper: [16, 15, 18], ink: [214, 178, 104] },
+  blueprint: { id: 'blueprint', label: 'Blueprint', paper: [24, 54, 98], ink: [233, 240, 250] },
 };
 
 export interface Medallion {

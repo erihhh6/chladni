@@ -4,7 +4,6 @@ import { analysisFromFeatures, generateSymbol } from './generate';
 import type { ThemeId } from './glyph';
 import { LiveMapper } from './live';
 import { WorkerPool } from './pool';
-import { downloadBlob, startRecording, type Recording } from './recorder';
 import { readShareHash } from './share';
 import type { RingMode, SongResult } from './types';
 
@@ -32,16 +31,13 @@ export function useSong() {
   const [ringMode, setRingMode] = useState<RingMode>('dual');
   const [theme, setTheme] = useState<ThemeId>('paper');
   const [reveal, setReveal] = useState(true);
-  const [recording, setRecording] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const streamRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const mapperRef = useRef<{ result: SongResult; mapper: LiveMapper } | null>(null);
   const urlRef = useRef<string | null>(null);
   const poolRef = useRef<WorkerPool | null>(null);
-  const recRef = useRef<Recording | null>(null);
   const resultRef = useRef<SongResult | null>(null);
   resultRef.current = result;
 
@@ -59,17 +55,14 @@ export function useSong() {
       a.preload = 'auto';
       a.addEventListener('play', () => setPlaying(true));
       a.addEventListener('pause', () => setPlaying(false));
-      a.addEventListener('ended', () => {
-        setPlaying(false);
-        recRef.current?.stop();
-      });
+      a.addEventListener('ended', () => setPlaying(false));
       a.addEventListener('seeked', syncTime);
       audioRef.current = a;
     }
     return audioRef.current;
   }, [syncTime]);
 
-  /** Graful audio (melodie → analizor → difuzoare + înregistrare) se creează la primul Play. */
+  /** Graful audio (melodie → analizor → difuzoare) se creează la primul Play. */
   const ensureGraph = useCallback(() => {
     if (ctxRef.current) {
       if (ctxRef.current.state === 'suspended') void ctxRef.current.resume();
@@ -80,13 +73,10 @@ export function useSong() {
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 4096;
     analyser.smoothingTimeConstant = 0.5;
-    const tap = ctx.createMediaStreamDestination();
     source.connect(analyser);
     analyser.connect(ctx.destination);
-    analyser.connect(tap);
     ctxRef.current = ctx;
     analyserRef.current = analyser;
-    streamRef.current = tap;
   }, [getAudio]);
 
   /** Un pool nou de workere pentru fiecare simbol: anulează orice calcul vechi. */
@@ -103,7 +93,7 @@ export function useSong() {
       const r = await generateSymbol(pool, analysis, meta, (p) =>
         setStatus({
           kind: 'working',
-          label: `Nisipul se așază pe ${pool.size} nuclee… ${Math.round(p * 100)}%`,
+          label: `Sand settling · ${Math.round(p * 100)}%`,
           progress: 0.2 + p * 0.8,
         }),
       );
@@ -136,7 +126,7 @@ export function useSong() {
       setActiveIndex(-1);
       setSecond(0);
       setName(songName);
-      setStatus({ kind: 'working', label: 'Citesc fișierul…', progress: 0.02 });
+      setStatus({ kind: 'working', label: 'Reading file', progress: 0.02 });
 
       let mono: Float32Array;
       let sampleRate: number;
@@ -152,7 +142,7 @@ export function useSong() {
           for (let i = 0; i < ch.length; i++) mono[i] += ch[i] / nc;
         }
       } catch {
-        setStatus({ kind: 'error', message: 'Nu am putut citi fișierul. Încearcă un mp3, wav sau m4a.' });
+        setStatus({ kind: 'error', message: "Couldn't read this file. Try an mp3, wav or m4a." });
         return;
       }
 
@@ -160,11 +150,11 @@ export function useSong() {
         const analysis = await pool.run<AudioAnalysis>(
           { task: 'analyze', samples: mono, sampleRate },
           [mono.buffer],
-          (p) => setStatus({ kind: 'working', label: 'Ascult melodia: note, bas și schimbări…', progress: 0.05 + p * 0.15 }),
+          (p) => setStatus({ kind: 'working', label: 'Listening', progress: 0.05 + p * 0.15 }),
         );
         await build(pool, analysis, { name: songName, shared: false });
       } catch (err) {
-        fail(pool, err, 'Ceva n-a mers la analiza melodiei. Încearcă alt fișier.');
+        fail(pool, err, 'Something went wrong while analysing this song. Try another file.');
       }
     },
     [build, fail, freshPool, getAudio],
@@ -176,9 +166,9 @@ export function useSong() {
     if (!shared) return;
     const pool = freshPool();
     setName(shared.name);
-    setStatus({ kind: 'working', label: 'Redesenez simbolul primit…', progress: 0.1 });
+    setStatus({ kind: 'working', label: 'Redrawing shared symbol', progress: 0.1 });
     build(pool, analysisFromFeatures(shared.outer, shared.inner), { name: shared.name, shared: true }).catch((err) =>
-      fail(pool, err, 'Linkul pare stricat.'),
+      fail(pool, err, 'This link looks broken.'),
     );
   }, [build, fail, freshPool]);
 
@@ -214,35 +204,16 @@ export function useSong() {
     return mapperRef.current.mapper;
   }, []);
 
-  /** Video: melodia de la început, simbolul se desenează, iar la final se descarcă fișierul. */
-  const startVideo = useCallback(
-    (glyph: HTMLCanvasElement, plate: HTMLCanvasElement, plateFraction: number) => {
-      const a = getAudio();
-      if (!a.src || recRef.current) return;
-      ensureGraph();
-      a.pause();
-      a.currentTime = 0;
-      const rec = startRecording({
-        glyph,
-        plate,
-        plateFraction,
-        plateVisible: () => (audioRef.current?.currentTime ?? 0) > 0,
-        audio: streamRef.current!.stream,
-      });
-      recRef.current = rec;
-      setRecording(true);
-      void a.play();
-      void rec.done.then(({ blob, extension }) => {
-        recRef.current = null;
-        setRecording(false);
-        audioRef.current?.pause();
-        downloadBlob(blob, `${resultRef.current?.name || 'simbol'}.${extension}`);
-      });
-    },
-    [ensureGraph, getAudio],
-  );
+  /** Fișierul melodiei curente (pentru fragmentul audio din animație). */
+  const audioUrl = useCallback(() => urlRef.current, []);
 
-  const stopVideo = useCallback(() => recRef.current?.stop(), []);
+  const seekFraction = useCallback(
+    (f: number) => {
+      const r = resultRef.current;
+      if (r) seek(Math.max(0, Math.min(1, f)) * r.duration);
+    },
+    [seek],
+  );
 
   // cât timp cântă, urmărim felia curentă și secunda
   useEffect(() => {
@@ -259,7 +230,6 @@ export function useSong() {
   useEffect(
     () => () => {
       poolRef.current?.terminate();
-      recRef.current?.stop();
       audioRef.current?.pause();
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
       void ctxRef.current?.close();
@@ -280,15 +250,14 @@ export function useSong() {
     setTheme,
     reveal,
     setReveal,
-    recording,
     load,
     toggle,
     pause,
     seek,
     getTime,
     liveMapper,
-    startVideo,
-    stopVideo,
+    audioUrl,
+    seekFraction,
   };
 }
 
